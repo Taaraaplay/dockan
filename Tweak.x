@@ -89,7 +89,15 @@ static NSString *DDFormat(NSString *format) {
     return [formatter stringFromDate:[NSDate date]];
 }
 
+static void DDHideClock(id controller) {
+    SEL sel = NSSelectorFromString(@"clock");
+    if (![controller respondsToSelector:sel]) return;
+    id clock = ((id (*)(id, SEL))[controller methodForSelector:sel])(controller, sel);
+    if ([clock isKindOfClass:UIView.class]) ((UIView *)clock).alpha = 0;
+}
+
 static void DDRefresh(void) {
+    DDHideClock(gController);
     if (!gDisplay) {
         gCard.hidden = YES;
         return;
@@ -108,11 +116,7 @@ static void DDRefresh(void) {
     gFill.frame = CGRectMake(2, 2, 18 * MAX(0, MIN(percent, 100)) / 100.0, 7);
     gFill.backgroundColor = percent <= 20 && !charging ? UIColor.systemRedColor : UIColor.systemGreenColor;
 
-    id controller = gController;
-    SEL dockSel = NSSelectorFromString(@"dock");
-    UIWindow *dock = [controller respondsToSelector:dockSel]
-        ? ((UIWindow *(*)(id, SEL))[controller methodForSelector:dockSel])(controller, dockSel) : nil;
-    if (dock && gCard.windowLevel <= dock.windowLevel) gCard.windowLevel = dock.windowLevel + 1;
+    gCard.windowLevel = 100000; // nằm trên cả menu và popup của CarFlow
     gCard.frame = CGRectMake(kX, kY, kW, kH);
     gCard.hidden = NO;
 }
@@ -152,10 +156,11 @@ static void DDCapture(id controller) {
     gDisplay = nil;
 }
 
-// Tắt thanh giờ + pin hiện ra khi chạm màn hình
-- (BOOL)canShowClock {
+// Chỉ làm trong suốt thanh giờ góc phải, không đổi logic của CarFlow
+- (void)setClockVisible:(BOOL)visible {
+    %orig;
+    DDHideClock(self);
     if (!gController) DDCapture(self);
-    return NO;
 }
 
 - (void)setDockBarView:(UIView *)view {
